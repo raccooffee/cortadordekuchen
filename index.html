@@ -13,8 +13,8 @@
   <style>
     :root {
       --bg: #0f172a;
-      --panel: rgba(15, 23, 42, 0.86);
-      --panel-border: rgba(255, 255, 255, 0.14);
+      --panel: rgba(15, 23, 42, 0.88);
+      --panel-border: rgba(255, 255, 255, 0.16);
       --accent: #f59e0b;
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -130,22 +130,113 @@
       border-color: var(--accent);
     }
 
-    /* Bottom Control Dock */
+    /* Floating Draggable & Collapsible Control Panel */
     .dock {
-      position: absolute;
-      bottom: max(12px, env(safe-area-inset-bottom));
+      position: fixed;
       left: 12px;
-      right: 12px;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: calc(100vw - 24px);
+      max-width: 390px;
       background: var(--panel);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       border: 1px solid var(--panel-border);
       border-radius: 20px;
-      padding: 12px 14px;
-      z-index: 20;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: border-radius 0.2s ease;
+    }
+
+    .dock.collapsed {
+      width: auto;
+      min-width: 220px;
+      max-width: 280px;
+      border-radius: 999px;
+    }
+
+    /* Drag & Collapse Header */
+    .dock-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border-bottom: 1px solid var(--panel-border);
+      cursor: grab;
+      touch-action: none;
+      gap: 10px;
+    }
+
+    .dock.collapsed .dock-header {
+      border-bottom: none;
+      padding: 9px 14px;
+    }
+
+    .dock-header:active {
+      cursor: grabbing;
+    }
+
+    .drag-grip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .grip-bars {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 3px;
+      opacity: 0.7;
+    }
+
+    .grip-bars span {
+      display: block;
+      width: 14px;
+      height: 2px;
+      background: var(--text);
+      border-radius: 2px;
+    }
+
+    .header-summary {
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.14);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .collapse-btn {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .dock-body {
+      padding: 12px 14px 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
+    }
+
+    .dock.collapsed .dock-body {
+      display: none;
     }
 
     .tabs {
@@ -160,9 +251,9 @@
       background: transparent;
       border: none;
       color: var(--muted);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
-      padding: 6px;
+      padding: 6px 4px;
       border-radius: 8px;
       cursor: pointer;
       text-transform: uppercase;
@@ -170,7 +261,7 @@
     }
 
     .tab-btn.active {
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.14);
       color: var(--text);
     }
 
@@ -192,7 +283,7 @@
     }
 
     .slice-count {
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 800;
     }
 
@@ -209,8 +300,8 @@
     }
 
     .step-btn {
-      width: 38px;
-      height: 38px;
+      width: 36px;
+      height: 36px;
       border-radius: 10px;
       border: 1px solid var(--panel-border);
       background: rgba(255, 255, 255, 0.08);
@@ -249,7 +340,7 @@
       border-color: var(--accent);
     }
 
-    /* 3D & Style Controls */
+    /* Size & Tilt Controls */
     .slider-row {
       display: flex;
       align-items: center;
@@ -275,8 +366,8 @@
     }
 
     .swatch {
-      width: 28px;
-      height: 28px;
+      width: 26px;
+      height: 26px;
       border-radius: 50%;
       border: 2px solid transparent;
       cursor: pointer;
@@ -298,9 +389,9 @@
       background: var(--accent);
       color: #0f172a;
       border: none;
-      padding: 12px;
+      padding: 11px;
       border-radius: 12px;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 800;
       cursor: pointer;
     }
@@ -313,7 +404,7 @@
       background: rgba(255, 255, 255, 0.1);
       color: var(--text);
       border: 1px solid var(--panel-border);
-      padding: 12px 14px;
+      padding: 11px 12px;
       border-radius: 12px;
       font-size: 13px;
       font-weight: 700;
@@ -345,85 +436,97 @@
       </div>
     </div>
 
-    <div class="dock">
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="slices">Porciones</button>
-        <button class="tab-btn" data-tab="perspective">Ajuste 3D</button>
-        <button class="tab-btn" data-tab="style">Estilo</button>
+    <!-- Movable & Collapsible Floating Panel -->
+    <div class="dock" id="controlDock">
+      <div class="dock-header" id="dockHeader">
+        <div class="drag-grip">
+          <div class="grip-bars">
+            <span></span><span></span><span></span>
+          </div>
+          <span>Controles</span>
+          <span class="header-summary" id="headerSummary">8 trozos</span>
+        </div>
+        <button class="collapse-btn" id="collapseBtn" title="Minimizar / Expandir">▼</button>
       </div>
 
-      <!-- Tab 1: Slices -->
-      <div class="tab-panel active" id="tab-slices">
-        <div class="slice-header">
-          <span class="slice-count"><span id="sliceVal">8</span> trozos</span>
-          <span class="slice-angle" id="angleVal">45.0° por trozo</span>
+      <div class="dock-body">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="slices">Porciones</button>
+          <button class="tab-btn" data-tab="perspective">Círculo</button>
+          <button class="tab-btn" data-tab="style">Estilo</button>
         </div>
-        <div class="stepper">
-          <button class="step-btn" id="minusBtn">−</button>
-          <input type="range" id="sliceSlider" min="2" max="24" value="8" />
-          <button class="step-btn" id="plusBtn">+</button>
-        </div>
-        <div class="presets">
-          <button class="preset-btn" data-n="4">4</button>
-          <button class="preset-btn" data-n="6">6</button>
-          <button class="preset-btn active" data-n="8">8</button>
-          <button class="preset-btn" data-n="10">10</button>
-          <button class="preset-btn" data-n="12">12</button>
-          <button class="preset-btn" data-n="16">16</button>
-        </div>
-      </div>
 
-      <!-- Tab 2: 3D Perspective -->
-      <div class="tab-panel" id="tab-perspective">
-        <div class="slider-row">
-          <label>Tamaño</label>
-          <input type="range" id="radiusSlider" min="60" max="420" value="150" />
-        </div>
-        <div class="slider-row">
-          <label>Inclinación</label>
-          <input type="range" id="tiltSlider" min="0.3" max="1" step="0.01" value="1" />
-        </div>
-        <div class="slider-row">
-          <label>Rotación</label>
-          <input type="range" id="rotSlider" min="0" max="360" value="0" />
-        </div>
-      </div>
-
-      <!-- Tab 3: Style -->
-      <div class="tab-panel" id="tab-style">
-        <div class="color-row">
-          <span style="font-size:13px;color:var(--muted);font-weight:600;">Color guía</span>
-          <div class="swatches">
-            <button class="swatch active" data-color="#ffffff" style="background:#ffffff;"></button>
-            <button class="swatch" data-color="#facc15" style="background:#facc15;"></button>
-            <button class="swatch" data-color="#22d3ee" style="background:#22d3ee;"></button>
-            <button class="swatch" data-color="#f43f5e" style="background:#f43f5e;"></button>
-            <button class="swatch" data-color="#4ade80" style="background:#4ade80;"></button>
+        <!-- Tab 1: Slices -->
+        <div class="tab-panel active" id="tab-slices">
+          <div class="slice-header">
+            <span class="slice-count"><span id="sliceVal">8</span> trozos</span>
+            <span class="slice-angle" id="angleVal">45.0° por trozo</span>
+          </div>
+          <div class="stepper">
+            <button class="step-btn" id="minusBtn">−</button>
+            <input type="range" id="sliceSlider" min="2" max="24" value="8" />
+            <button class="step-btn" id="plusBtn">+</button>
+          </div>
+          <div class="presets">
+            <button class="preset-btn" data-n="4">4</button>
+            <button class="preset-btn" data-n="6">6</button>
+            <button class="preset-btn active" data-n="8">8</button>
+            <button class="preset-btn" data-n="10">10</button>
+            <button class="preset-btn" data-n="12">12</button>
+            <button class="preset-btn" data-n="16">16</button>
           </div>
         </div>
-        <div class="slider-row">
-          <label>Grosor</label>
-          <input type="range" id="widthSlider" min="1" max="6" step="0.5" value="2.5" />
-        </div>
-      </div>
 
-      <div class="action-row">
-        <button class="primary-btn" id="freezeBtn">❄️ Congelar imagen</button>
-        <button class="secondary-btn" id="centerBtn">Centrar</button>
+        <!-- Tab 2: Circle & Perspective -->
+        <div class="tab-panel" id="tab-perspective">
+          <div class="slider-row">
+            <label>Tamaño</label>
+            <input type="range" id="radiusSlider" min="60" max="420" value="150" />
+          </div>
+          <div class="slider-row">
+            <label>Rotación</label>
+            <input type="range" id="rotSlider" min="0" max="360" value="0" />
+          </div>
+          <div class="slider-row">
+            <label>Inclinación</label>
+            <input type="range" id="tiltSlider" min="0.35" max="1" step="0.01" value="1" />
+          </div>
+        </div>
+
+        <!-- Tab 3: Style -->
+        <div class="tab-panel" id="tab-style">
+          <div class="color-row">
+            <span style="font-size:13px;color:var(--muted);font-weight:600;">Color guía</span>
+            <div class="swatches">
+              <button class="swatch active" data-color="#ffffff" style="background:#ffffff;"></button>
+              <button class="swatch" data-color="#facc15" style="background:#facc15;"></button>
+              <button class="swatch" data-color="#22d3ee" style="background:#22d3ee;"></button>
+              <button class="swatch" data-color="#f43f5e" style="background:#f43f5e;"></button>
+              <button class="swatch" data-color="#4ade80" style="background:#4ade80;"></button>
+            </div>
+          </div>
+          <div class="slider-row">
+            <label>Grosor</label>
+            <input type="range" id="widthSlider" min="1" max="6" step="0.5" value="2.5" />
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button class="primary-btn" id="freezeBtn">❄️ Congelar imagen</button>
+          <button class="secondary-btn" id="centerBtn">Centrar</button>
+        </div>
+        <div class="hint">Arrastra el panel desde arriba • Toca ▼ para minimizar</div>
       </div>
-      <div class="hint">Arrastra para mover • Pellizca con 2 dedos para escalar</div>
     </div>
   </div>
 
   <script>
-    // Register Service Worker for offline PWA support
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
 
-    // Wake Lock API so screen stays on while cutting
     let wakeLock = null;
     async function requestWakeLock() {
       try {
@@ -447,9 +550,9 @@
     const state = {
       slices: 8,
       cx: window.innerWidth / 2,
-      cy: window.innerHeight * 0.42,
+      cy: window.innerHeight * 0.44,
       radius: Math.min(window.innerWidth, window.innerHeight) * 0.34,
-      tilt: 1.0,
+      tilt: 1.0, // 1.0 = 100% perfect geometric circle
       rotation: 0,
       color: '#ffffff',
       lineWidth: 2.5,
@@ -461,13 +564,23 @@
 
     function resize() {
       const dpr = window.devicePixelRatio || 1;
+      const w = document.documentElement.clientWidth;
+      const h = document.documentElement.clientHeight;
+
       [overlay, frozenCanvas, demoCanvas].forEach(c => {
-        c.width = window.innerWidth * dpr;
-        c.height = window.innerHeight * dpr;
+        c.width = Math.round(w * dpr);
+        c.height = Math.round(h * dpr);
+        c.style.width = w + 'px';
+        c.style.height = h + 'px';
       });
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Reset transform explicitly with 1:1 isotropic scaling so circles never stretch into ovals
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+
       if (state.demo) drawDemoPie();
       drawOverlay();
+      keepDockInBounds();
     }
     window.addEventListener('resize', resize);
 
@@ -504,18 +617,19 @@
     function drawDemoPie() {
       const dpr = window.devicePixelRatio || 1;
       const dctx = demoCanvas.getContext('2d');
-      dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const w = document.documentElement.clientWidth;
+      const h = document.documentElement.clientHeight;
+
+      dctx.setTransform(1, 0, 0, 1, 0, 0);
+      dctx.scale(dpr, dpr);
 
       dctx.fillStyle = '#1e293b';
       dctx.fillRect(0, 0, w, h);
 
       const px = w / 2;
-      const py = h * 0.42;
+      const py = h * 0.44;
       const pr = Math.min(w, h) * 0.34;
 
-      // Plate shadow & plate
       dctx.beginPath();
       dctx.arc(px, py + 8, pr * 1.18, 0, Math.PI * 2);
       dctx.fillStyle = 'rgba(0,0,0,0.45)';
@@ -526,19 +640,16 @@
       dctx.fillStyle = '#f1f5f9';
       dctx.fill();
 
-      // Crust
       dctx.beginPath();
       dctx.arc(px, py, pr, 0, Math.PI * 2);
       dctx.fillStyle = '#d97706';
       dctx.fill();
 
-      // Filling
       dctx.beginPath();
       dctx.arc(px, py, pr * 0.88, 0, Math.PI * 2);
       dctx.fillStyle = '#fbbf24';
       dctx.fill();
 
-      // Meringue / Fruit accents
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
         dctx.beginPath();
@@ -555,34 +666,45 @@
     }
 
     function drawOverlay() {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const w = document.documentElement.clientWidth;
+      const h = document.documentElement.clientHeight;
       ctx.clearRect(0, 0, w, h);
 
       ctx.save();
       ctx.translate(state.cx, state.cy);
 
-      // Outer ellipse ring
+      const isRound = Math.abs(state.tilt - 1.0) < 0.005;
+
+      // Outer ring: pure arc() when round so it is 100% circular
       ctx.beginPath();
-      ctx.ellipse(0, 0, state.radius, state.radius * state.tilt, 0, 0, Math.PI * 2);
+      if (isRound) {
+        ctx.arc(0, 0, state.radius, 0, Math.PI * 2);
+      } else {
+        ctx.ellipse(0, 0, state.radius, state.radius * state.tilt, 0, 0, Math.PI * 2);
+      }
       ctx.strokeStyle = 'rgba(0,0,0,0.55)';
       ctx.lineWidth = state.lineWidth + 2;
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.ellipse(0, 0, state.radius, state.radius * state.tilt, 0, 0, Math.PI * 2);
+      if (isRound) {
+        ctx.arc(0, 0, state.radius, 0, Math.PI * 2);
+      } else {
+        ctx.ellipse(0, 0, state.radius, state.radius * state.tilt, 0, 0, Math.PI * 2);
+      }
       ctx.strokeStyle = state.color;
       ctx.lineWidth = state.lineWidth;
       ctx.stroke();
 
-      // Cut lines projected onto 3D tilted plane
+      // Cut lines
       const rotRad = (state.rotation * Math.PI) / 180;
+      const ry = isRound ? state.radius : state.radius * state.tilt;
+
       for (let i = 0; i < state.slices; i++) {
         const angle = rotRad + (i * Math.PI * 2) / state.slices;
         const x = Math.cos(angle) * state.radius;
-        const y = Math.sin(angle) * state.radius * state.tilt;
+        const y = Math.sin(angle) * ry;
 
-        // Contrast shadow
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.lineTo(x, y);
@@ -590,7 +712,6 @@
         ctx.lineWidth = state.lineWidth + 2;
         ctx.stroke();
 
-        // Main guide line
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.lineTo(x, y);
@@ -614,6 +735,7 @@
     function setSlices(n) {
       state.slices = Math.max(2, Math.min(24, n));
       document.getElementById('sliceVal').textContent = state.slices;
+      document.getElementById('headerSummary').textContent = state.slices + ' trozos';
       document.getElementById('sliceSlider').value = state.slices;
       document.getElementById('angleVal').textContent = (360 / state.slices).toFixed(1) + '° por trozo';
       document.querySelectorAll('.preset-btn').forEach(b => {
@@ -666,8 +788,8 @@
     });
 
     document.getElementById('centerBtn').addEventListener('click', () => {
-      state.cx = window.innerWidth / 2;
-      state.cy = window.innerHeight * 0.42;
+      state.cx = document.documentElement.clientWidth / 2;
+      state.cy = document.documentElement.clientHeight * 0.44;
       state.tilt = 1.0;
       document.getElementById('tiltSlider').value = 1.0;
       drawOverlay();
@@ -698,7 +820,6 @@
         if (state.demo) {
           fctx.drawImage(demoCanvas, 0, 0, w, h);
         } else if (video.readyState >= 2) {
-          // Draw cover-fitted frame
           const vw = video.videoWidth;
           const vh = video.videoHeight;
           const scale = Math.max(w / vw, h / vh);
@@ -719,8 +840,90 @@
     }
     freezeBtn.addEventListener('click', toggleFreeze);
 
-    // Touch & Mouse Gestures (Drag + Pinch)
-    let isDragging = false;
+    // ==========================================
+    // Draggable & Collapsible Floating Control Dock
+    // ==========================================
+    const dock = document.getElementById('controlDock');
+    const dockHeader = document.getElementById('dockHeader');
+    const collapseBtn = document.getElementById('collapseBtn');
+
+    function keepDockInBounds() {
+      const rect = dock.getBoundingClientRect();
+      const maxX = Math.max(8, document.documentElement.clientWidth - rect.width - 8);
+      const maxY = Math.max(8, document.documentElement.clientHeight - rect.height - 8);
+      if (dock.style.left) {
+        const curX = parseFloat(dock.style.left);
+        dock.style.left = Math.min(Math.max(8, curX), maxX) + 'px';
+      }
+      if (dock.style.top) {
+        const curY = parseFloat(dock.style.top);
+        dock.style.top = Math.min(Math.max(8, curY), maxY) + 'px';
+      }
+    }
+
+    collapseBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      const isCollapsed = dock.classList.toggle('collapsed');
+      collapseBtn.textContent = isCollapsed ? '▲' : '▼';
+      requestAnimationFrame(keepDockInBounds);
+    });
+
+    let dockDragging = false;
+    let dockOffsetX = 0;
+    let dockOffsetY = 0;
+
+    function startDockDrag(clientX, clientY) {
+      const rect = dock.getBoundingClientRect();
+      // Convert bottom-anchored position to explicit top/left on first drag
+      dock.style.left = rect.left + 'px';
+      dock.style.top = rect.top + 'px';
+      dock.style.bottom = 'auto';
+      dockOffsetX = clientX - rect.left;
+      dockOffsetY = clientY - rect.top;
+      dockDragging = true;
+    }
+
+    function moveDockDrag(clientX, clientY) {
+      if (!dockDragging) return;
+      const rect = dock.getBoundingClientRect();
+      const maxX = Math.max(8, document.documentElement.clientWidth - rect.width - 8);
+      const maxY = Math.max(8, document.documentElement.clientHeight - rect.height - 8);
+      const newX = Math.min(Math.max(8, clientX - dockOffsetX), maxX);
+      const newY = Math.min(Math.max(8, clientY - dockOffsetY), maxY);
+      dock.style.left = newX + 'px';
+      dock.style.top = newY + 'px';
+    }
+
+    dockHeader.addEventListener('touchstart', e => {
+      if (e.target.closest('#collapseBtn')) return;
+      if (e.touches.length === 1) {
+        startDockDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', e => {
+      if (dockDragging && e.touches.length === 1) {
+        moveDockDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchend', () => { dockDragging = false; });
+
+    dockHeader.addEventListener('mousedown', e => {
+      if (e.target.closest('#collapseBtn')) return;
+      startDockDrag(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (dockDragging) moveDockDrag(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mouseup', () => { dockDragging = false; });
+
+    // ==========================================
+    // Touch & Mouse Gestures for the Pie Guide
+    // ==========================================
+    let isDraggingGuide = false;
     let startX = 0, startY = 0;
     let initialPinchDist = 0;
     let initialRadius = state.radius;
@@ -728,11 +931,11 @@
     stage.addEventListener('touchstart', e => {
       if (e.target.closest('.dock') || e.target.closest('.top-bar')) return;
       if (e.touches.length === 1) {
-        isDragging = true;
+        isDraggingGuide = true;
         startX = e.touches[0].clientX - state.cx;
         startY = e.touches[0].clientY - state.cy;
       } else if (e.touches.length === 2) {
-        isDragging = false;
+        isDraggingGuide = false;
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         initialPinchDist = Math.hypot(dx, dy);
@@ -742,7 +945,7 @@
 
     stage.addEventListener('touchmove', e => {
       if (e.target.closest('.dock') || e.target.closest('.top-bar')) return;
-      if (e.touches.length === 1 && isDragging) {
+      if (e.touches.length === 1 && isDraggingGuide) {
         state.cx = e.touches[0].clientX - startX;
         state.cy = e.touches[0].clientY - startY;
         drawOverlay();
@@ -757,25 +960,25 @@
     }, { passive: true });
 
     stage.addEventListener('touchend', () => {
-      isDragging = false;
+      isDraggingGuide = false;
       initialPinchDist = 0;
     });
 
     stage.addEventListener('mousedown', e => {
       if (e.target.closest('.dock') || e.target.closest('.top-bar')) return;
-      isDragging = true;
+      isDraggingGuide = true;
       startX = e.clientX - state.cx;
       startY = e.clientY - state.cy;
     });
 
     window.addEventListener('mousemove', e => {
-      if (!isDragging) return;
+      if (!isDraggingGuide) return;
       state.cx = e.clientX - startX;
-      state.cy = e.clientY - startY;
+      state.cy = e.clientY - state.cy;
       drawOverlay();
     });
 
-    window.addEventListener('mouseup', () => { isDragging = false; });
+    window.addEventListener('mouseup', () => { isDraggingGuide = false; });
 
     resize();
     document.getElementById('radiusSlider').value = Math.round(state.radius);
