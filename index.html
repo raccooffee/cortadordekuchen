@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PieSlicer AR" />
+  <title>PieSlicer AR — Cortador Exacto</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: rgba(15, 23, 42, 0.86);
+      --panel-border: rgba(255, 255, 255, 0.14);
+      --accent: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      touch-action: none;
+      background: #090d16;
+    }
+
+    #cameraFeed, #frozenCanvas, #demoCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    #frozenCanvas, #demoCanvas {
+      display: none;
+    }
+
+    #overlayCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .badge {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+
+    .dot.frozen {
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .icon-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    /* Bottom Control Dock */
+    .dock {
+      position: absolute;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: 12px;
+      right: 12px;
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--panel-border);
+      border-radius: 20px;
+      padding: 12px 14px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--panel-border);
+      padding-bottom: 8px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .tab-btn.active {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text);
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    /* Slice Controls */
+    .slice-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .slice-count {
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .slice-angle {
+      font-size: 13px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .step-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      height: 6px;
+    }
+
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+
+    .preset-btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+      padding: 7px 0;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .preset-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    /* 3D & Style Controls */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .slider-row label {
+      width: 82px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .swatches {
+      display: flex;
+      gap: 10px;
+    }
+
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+
+    .swatch.active {
+      border-color: #fff;
+      transform: scale(1.12);
+    }
+
+    /* Action Row */
+    .action-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .primary-btn {
+      flex: 1;
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .primary-btn.frozen {
+      background: #38bdf8;
+    }
+
+    .secondary-btn {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      border: 1px solid var(--panel-border);
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .hint {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <video id="cameraFeed" autoplay playsinline muted></video>
+    <canvas id="frozenCanvas"></canvas>
+    <canvas id="demoCanvas"></canvas>
+    <canvas id="overlayCanvas"></canvas>
+
+    <div class="top-bar">
+      <div class="badge">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Cámara activa</span>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="switchCamBtn" title="Cambiar cámara">🔄 Cámara</button>
+        <button class="icon-btn" id="demoBtn">🥧 Demo</button>
+      </div>
+    </div>
+
+    <div class="dock">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="slices">Porciones</button>
+        <button class="tab-btn" data-tab="perspective">Ajuste 3D</button>
+        <button class="tab-btn" data-tab="style">Estilo</button>
+      </div>
+
+      <!-- Tab 1: Slices -->
+      <div class="tab-panel active" id="tab-slices">
+        <div class="slice-header">
+          <span class="slice-count"><span id="sliceVal">8</span> trozos</span>
+          <span class="slice-angle" id="angleVal">45.0° por trozo</span>
+        </div>
+        <div class="stepper">
+          <button class="step-btn" id="minusBtn">−</button>
+          <input type="range" id="sliceSlider" min="2" max="24" value="8" />
+          <button class="step-btn" id="plusBtn">+</button>
+        </div>
+        <div class="presets">
+          <button class="preset-btn" data-n="4">4</button>
+          <button class="preset-btn" data-n="6">6</button>
+          <button class="preset-btn active" data-n="8">8</button>
+          <button class="preset-btn" data-n="10">10</button>
+          <button class="preset-btn" data-n="12">12</button>
+          <button class="preset-btn" data-n="16">16</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: 3D Perspective -->
+      <div class="tab-panel" id="tab-perspective">
+        <div class="slider-row">
+          <label>Tamaño</label>
+          <input type="range" id="radiusSlider" min="60" max="420" value="150" />
+        </div>
+        <div class="slider-row">
+          <label>Inclinación</label>
+          <input type="range" id="tiltSlider" min="0.3" max="1" step="0.01" value="1" />
+        </div>
+        <div class="slider-row">
+          <label>Rotación</label>
+          <input type="range" id="rotSlider" min="0" max="360" value="0" />
+        </div>
+      </div>
+
+      <!-- Tab 3: Style -->
+      <div class="tab-panel" id="tab-style">
+        <div class="color-row">
+          <span style="font-size:13px;color:var(--muted);font-weight:600;">Color guía</span>
+          <div class="swatches">
+            <button class="swatch active" data-color="#ffffff" style="background:#ffffff;"></button>
+            <button class="swatch" data-color="#facc15" style="background:#facc15;"></button>
+            <button class="swatch" data-color="#22d3ee" style="background:#22d3ee;"></button>
+            <button class="swatch" data-color="#f43f5e" style="background:#f43f5e;"></button>
+            <button class="swatch" data-color="#4ade80" style="background:#4ade80;"></button>
+          </div>
+        </div>
+        <div class="slider-row">
+          <label>Grosor</label>
+          <input type="range" id="widthSlider" min="1" max="6" step="0.5" value="2.5" />
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="primary-btn" id="freezeBtn">❄️ Congelar imagen</button>
+        <button class="secondary-btn" id="centerBtn">Centrar</button>
+      </div>
+      <div class="hint">Arrastra para mover • Pellizca con 2 dedos para escalar</div>
+    </div>
+  </div>
+
+  <script>
+    // Register Service Worker for offline PWA support
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // Wake Lock API so screen stays on while cutting
+    let wakeLock = null;
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {}
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') requestWakeLock();
+    });
+    requestWakeLock();
+
+    const stage = document.getElementById('stage');
+    const video = document.getElementById('cameraFeed');
+    const frozenCanvas = document.getElementById('frozenCanvas');
+    const demoCanvas = document.getElementById('demoCanvas');
+    const overlay = document.getElementById('overlayCanvas');
+    const ctx = overlay.getContext('2d');
+
+    const state = {
+      slices: 8,
+      cx: window.innerWidth / 2,
+      cy: window.innerHeight * 0.42,
+      radius: Math.min(window.innerWidth, window.innerHeight) * 0.34,
+      tilt: 1.0,
+      rotation: 0,
+      color: '#ffffff',
+      lineWidth: 2.5,
+      frozen: false,
+      demo: false,
+      facingMode: 'environment',
+      stream: null
+    };
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      [overlay, frozenCanvas, demoCanvas].forEach(c => {
+        c.width = window.innerWidth * dpr;
+        c.height = window.innerHeight * dpr;
+      });
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (state.demo) drawDemoPie();
+      drawOverlay();
+    }
+    window.addEventListener('resize', resize);
+
+    async function startCamera() {
+      if (state.stream) {
+        state.stream.getTracks().forEach(t => t.stop());
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: state.facingMode, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false
+        });
+        state.stream = stream;
+        video.srcObject = stream;
+        state.demo = false;
+        demoCanvas.style.display = 'none';
+        video.style.display = 'block';
+        document.getElementById('demoBtn').classList.remove('active');
+        updateStatus('Cámara activa', false);
+      } catch (err) {
+        enableDemo();
+      }
+    }
+
+    function enableDemo() {
+      state.demo = true;
+      video.style.display = 'none';
+      demoCanvas.style.display = 'block';
+      document.getElementById('demoBtn').classList.add('active');
+      updateStatus('Modo Demo', false);
+      drawDemoPie();
+    }
+
+    function drawDemoPie() {
+      const dpr = window.devicePixelRatio || 1;
+      const dctx = demoCanvas.getContext('2d');
+      dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      dctx.fillStyle = '#1e293b';
+      dctx.fillRect(0, 0, w, h);
+
+      const px = w / 2;
+      const py = h * 0.42;
+      const pr = Math.min(w, h) * 0.34;
+
+      // Plate shadow & plate
+      dctx.beginPath();
+      dctx.arc(px, py + 8, pr * 1.18, 0, Math.PI * 2);
+      dctx.fillStyle = 'rgba(0,0,0,0.45)';
+      dctx.fill();
+
+      dctx.beginPath();
+      dctx.arc(px, py, pr * 1.15, 0, Math.PI * 2);
+      dctx.fillStyle = '#f1f5f9';
+      dctx.fill();
+
+      // Crust
+      dctx.beginPath();
+      dctx.arc(px, py, pr, 0, Math.PI * 2);
+      dctx.fillStyle = '#d97706';
+      dctx.fill();
+
+      // Filling
+      dctx.beginPath();
+      dctx.arc(px, py, pr * 0.88, 0, Math.PI * 2);
+      dctx.fillStyle = '#fbbf24';
+      dctx.fill();
+
+      // Meringue / Fruit accents
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        dctx.beginPath();
+        dctx.arc(px + Math.cos(a) * pr * 0.65, py + Math.sin(a) * pr * 0.65, pr * 0.09, 0, Math.PI * 2);
+        dctx.fillStyle = '#fef3c7';
+        dctx.fill();
+      }
+    }
+
+    function updateStatus(text, isFrozen) {
+      document.getElementById('statusText').textContent = text;
+      const dot = document.getElementById('statusDot');
+      dot.classList.toggle('frozen', isFrozen);
+    }
+
+    function drawOverlay() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.translate(state.cx, state.cy);
+
+      // Outer ellipse ring
+      ctx.beginPath();
+      ctx.ellipse(0, 0, state.radius, state.radius * state.tilt, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = state.lineWidth + 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(0, 0, state.radius, state.radius * state.tilt, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = state.color;
+      ctx.lineWidth = state.lineWidth;
+      ctx.stroke();
+
+      // Cut lines projected onto 3D tilted plane
+      const rotRad = (state.rotation * Math.PI) / 180;
+      for (let i = 0; i < state.slices; i++) {
+        const angle = rotRad + (i * Math.PI * 2) / state.slices;
+        const x = Math.cos(angle) * state.radius;
+        const y = Math.sin(angle) * state.radius * state.tilt;
+
+        // Contrast shadow
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(x, y);
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.lineWidth = state.lineWidth + 2;
+        ctx.stroke();
+
+        // Main guide line
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(x, y);
+        ctx.strokeStyle = state.color;
+        ctx.lineWidth = state.lineWidth;
+        ctx.stroke();
+      }
+
+      // Center bullseye
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.fillStyle = state.color;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#000';
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function setSlices(n) {
+      state.slices = Math.max(2, Math.min(24, n));
+      document.getElementById('sliceVal').textContent = state.slices;
+      document.getElementById('sliceSlider').value = state.slices;
+      document.getElementById('angleVal').textContent = (360 / state.slices).toFixed(1) + '° por trozo';
+      document.querySelectorAll('.preset-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.n) === state.slices);
+      });
+      drawOverlay();
+    }
+
+    // UI Bindings
+    document.getElementById('sliceSlider').addEventListener('input', e => setSlices(Number(e.target.value)));
+    document.getElementById('minusBtn').addEventListener('click', () => setSlices(state.slices - 1));
+    document.getElementById('plusBtn').addEventListener('click', () => setSlices(state.slices + 1));
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => setSlices(Number(btn.dataset.n)));
+    });
+
+    document.getElementById('radiusSlider').addEventListener('input', e => {
+      state.radius = Number(e.target.value);
+      drawOverlay();
+    });
+    document.getElementById('tiltSlider').addEventListener('input', e => {
+      state.tilt = Number(e.target.value);
+      drawOverlay();
+    });
+    document.getElementById('rotSlider').addEventListener('input', e => {
+      state.rotation = Number(e.target.value);
+      drawOverlay();
+    });
+    document.getElementById('widthSlider').addEventListener('input', e => {
+      state.lineWidth = Number(e.target.value);
+      drawOverlay();
+    });
+
+    document.querySelectorAll('.swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+        sw.classList.add('active');
+        state.color = sw.dataset.color;
+        drawOverlay();
+      });
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    document.getElementById('centerBtn').addEventListener('click', () => {
+      state.cx = window.innerWidth / 2;
+      state.cy = window.innerHeight * 0.42;
+      state.tilt = 1.0;
+      document.getElementById('tiltSlider').value = 1.0;
+      drawOverlay();
+    });
+
+    document.getElementById('switchCamBtn').addEventListener('click', () => {
+      state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+      if (state.frozen) toggleFreeze();
+      startCamera();
+    });
+
+    document.getElementById('demoBtn').addEventListener('click', () => {
+      if (state.frozen) toggleFreeze();
+      if (state.demo) {
+        startCamera();
+      } else {
+        enableDemo();
+      }
+    });
+
+    const freezeBtn = document.getElementById('freezeBtn');
+    function toggleFreeze() {
+      state.frozen = !state.frozen;
+      if (state.frozen) {
+        const fctx = frozenCanvas.getContext('2d');
+        const w = frozenCanvas.width;
+        const h = frozenCanvas.height;
+        if (state.demo) {
+          fctx.drawImage(demoCanvas, 0, 0, w, h);
+        } else if (video.readyState >= 2) {
+          // Draw cover-fitted frame
+          const vw = video.videoWidth;
+          const vh = video.videoHeight;
+          const scale = Math.max(w / vw, h / vh);
+          const sw = vw * scale;
+          const sh = vh * scale;
+          fctx.drawImage(video, (w - sw) / 2, (h - sh) / 2, sw, sh);
+        }
+        frozenCanvas.style.display = 'block';
+        freezeBtn.textContent = '▶️ Reanudar cámara';
+        freezeBtn.classList.add('frozen');
+        updateStatus('Imagen congelada', true);
+      } else {
+        frozenCanvas.style.display = 'none';
+        freezeBtn.textContent = '❄️ Congelar imagen';
+        freezeBtn.classList.remove('frozen');
+        updateStatus(state.demo ? 'Modo Demo' : 'Cámara activa', false);
+      }
+    }
+    freezeBtn.addEventListener('click', toggleFreeze);
+
+    // Touch & Mouse Gestures (Drag + Pinch)
+    let isDragging = false;
+    let startX = 0, startY = 0;
+    let initialPinchDist = 0;
+    let initialRadius = state.radius;
+
+    stage.addEventListener('touchstart', e => {
+      if (e.target.closest('.dock') || e.target.closest('.top-bar')) return;
+      if (e.touches.length === 1) {
+        isDragging = true;
+        startX = e.touches[0].clientX - state.cx;
+        startY = e.touches[0].clientY - state.cy;
+      } else if (e.touches.length === 2) {
+        isDragging = false;
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        initialPinchDist = Math.hypot(dx, dy);
+        initialRadius = state.radius;
+      }
+    }, { passive: true });
+
+    stage.addEventListener('touchmove', e => {
+      if (e.target.closest('.dock') || e.target.closest('.top-bar')) return;
+      if (e.touches.length === 1 && isDragging) {
+        state.cx = e.touches[0].clientX - startX;
+        state.cy = e.touches[0].clientY - startY;
+        drawOverlay();
+      } else if (e.touches.length === 2 && initialPinchDist > 0) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        state.radius = Math.max(50, Math.min(450, initialRadius * (dist / initialPinchDist)));
+        document.getElementById('radiusSlider').value = Math.round(state.radius);
+        drawOverlay();
+      }
+    }, { passive: true });
+
+    stage.addEventListener('touchend', () => {
+      isDragging = false;
+      initialPinchDist = 0;
+    });
+
+    stage.addEventListener('mousedown', e => {
+      if (e.target.closest('.dock') || e.target.closest('.top-bar')) return;
+      isDragging = true;
+      startX = e.clientX - state.cx;
+      startY = e.clientY - state.cy;
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      state.cx = e.clientX - startX;
+      state.cy = e.clientY - startY;
+      drawOverlay();
+    });
+
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    resize();
+    document.getElementById('radiusSlider').value = Math.round(state.radius);
+    startCamera();
+  </script>
+</body>
+</html>
